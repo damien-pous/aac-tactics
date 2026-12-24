@@ -20,7 +20,12 @@ module Debug = Helper.Debug (Control)
 
 let time_tac msg tac =
   if Control.time then  Proofview.tclTIME (Some msg) tac else tac
-  
+
+let reduce = Tactics.reduce
+  (Genredexpr.Lazy
+     (Redops.make_red_flag [FBeta; FMatch; FFix; FCofix; FZeta]))
+  Locusops.onConcl
+
 let tclTac_or_exn (tac : 'a Proofview.tactic) exn msg : 'a Proofview.tactic =
   Proofview.tclORELSE tac
     (fun e ->
@@ -139,7 +144,7 @@ let by_aac_reflexivity zero
   <*> Rocq.tclRETYPE convert_to
   <*> convert
   <*> tclTac_or_exn apply_tac Rocq.user_error (Pp.strbrk "unification failure")
-  <*> tclTac_or_exn (time_tac "vm_norm" Tactics.normalise_in_concl) Rocq.anomaly "vm_compute failure"
+  <*> tclTac_or_exn (time_tac "reduce" reduce) Rocq.anomaly "reduction failure"
   <*> tclORELSE Tactics.reflexivity
 	(fun _ -> Tacticals.tclFAIL (Pp.str "Not an equality modulo A/AC"))
   
