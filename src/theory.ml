@@ -976,14 +976,18 @@ module Trans = struct
 	  }
       with Not_found -> user_error @@ Pp.strbrk "Cannot infer a default A operator (required at least to be Proper and Associative)"
     in
-    let sigma,zero =
-      try
-        let sigma, evar_op = Rocq.evar_binary env sigma carrier in
-	let sigma,evar_unit = Evarutil.new_evar ~typeclass_candidate:true env sigma carrier in
-	let query = Classes.Unit.ty rlt evar_op evar_unit in
-	let sigma, _ = Rocq.resolve_one_typeclass env sigma query in
-	sigma,Evarutil.nf_evar sigma evar_unit
-      with _ -> sigma,zero in
+    (* DAMIEN 25/12/2026: not clear to me why we need to try to infer a default unit,
+       as was done in the commented code below
+       removed since running typeclass resolution on evars seems dangerous
+     *)
+    (* let sigma,zero = *)
+    (*   try *)
+    (*     let sigma, evar_op = Rocq.evar_binary env sigma carrier in *)
+    (*     let sigma,evar_unit = Evarutil.new_evar ~typeclass_candidate:true env sigma carrier in *)
+    (*     let query = Classes.Unit.ty rlt evar_op evar_unit in *)
+    (*     let sigma, _ = Rocq.resolve_one_typeclass env sigma query in *)
+    (*     sigma,Evarutil.nf_evar sigma evar_unit *)
+    (*   with _ -> sigma,zero in *)
     let sym_null = Sym.null rlt in
     let unit_null = Unit.default zero in
     let record =
