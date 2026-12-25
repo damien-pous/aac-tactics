@@ -93,8 +93,14 @@ let mk_letin (name:string) (c: constr) : constr Proofview.tactic =
     )
 (** {1 General functions}  *)
 
+let check env sigma op ty =
+  try ignore(Typing.check env sigma op ty)
+  with _ ->
+    (* Feedback.msg_notice Pp.(str "skipping TC resolution on:" ++ Printer.pr_econstr_env env sigma op); *)
+    raise Not_found
+
 let resolve_one_typeclass env sigma ty =
-  Feedback.msg_notice Pp.(str "calling TC resolution on:" ++ Printer.pr_econstr_env env sigma ty);
+  (* Feedback.msg_notice Pp.(str "calling TC resolution on:" ++ Printer.pr_econstr_env env sigma ty); *)
   Class_tactics.resolve_one_typeclass env sigma ty
 
   (* TODO: refactor following similar functions*)

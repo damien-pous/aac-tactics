@@ -111,10 +111,16 @@ module Classes = struct
     let ty rlt op ar  =
       let ty,rel = mk_tyrelof rlt ar in
       Rocq.Classes.mk_morphism ty rel op
-    
+
     let infer env sigma rlt op ar =
-      let ty = ty rlt op ar in
-	Rocq.resolve_one_typeclass env sigma ty
+      let ty,rel = mk_tyrelof rlt ar in
+      (* before attempting a potentially costly TC resolution,
+         we check that op indeed has the expected type
+         (later this may not be the case when we look for partial applications)
+       *)
+      Rocq.check env sigma op ty;
+      let ty = Rocq.Classes.mk_morphism ty rel op in
+      Rocq.resolve_one_typeclass env sigma ty
   end
 
   module Unit = struct
@@ -479,14 +485,15 @@ module Trans = struct
       (** gives back the class and the operator *)
       let is_bin  (rlt: Rocq.Relation.t) (op: constr) env (sigma : Evd.evar_map)
 	  : (Evd.evar_map * Bin.pack) option =
-	let assoc_ty = Classes.Associative.ty rlt op in
-	let comm_ty = Classes.Commutative.ty rlt op in
-	let idem_ty = Classes.Idempotent.ty rlt op in
-	let proper_ty  = Classes.Proper.ty rlt op 2 in
 	try
+          let r = rlt.Rocq.Relation.carrier in
+          Rocq.check env sigma op (mkArrowR r (mkArrowR r r));
+	  let proper_ty  = Classes.Proper.ty rlt op 2 in
 	  let sigma, proper = Rocq.resolve_one_typeclass env sigma proper_ty in
+	  let assoc_ty = Classes.Associative.ty rlt op in
 	  let sigma, assoc = Rocq.resolve_one_typeclass env sigma assoc_ty in
 	  let sigma, comm  =
+	    let comm_ty = Classes.Commutative.ty rlt op in
 	    try
 	      let sigma,comm = Rocq.resolve_one_typeclass env sigma comm_ty in
 	      sigma, Some comm
@@ -494,6 +501,7 @@ module Trans = struct
 	      sigma, None
 	  in
 	  let sigma, idem  =
+	    let idem_ty = Classes.Idempotent.ty rlt op in
 	    try
 	      let sigma,idem = Rocq.resolve_one_typeclass env sigma idem_ty in
 	      sigma, Some idem
@@ -508,7 +516,7 @@ module Trans = struct
 	     Bin.idem = Option.map (EConstr.to_constr sigma) idem }
 	  in
 	  Some (sigma,bin)
-	with |Not_found -> None
+	with Not_found -> None
 
       let is_bin (rlt : Rocq.Relation.t) (op : constr) env (sigma : Evd.evar_map)=
 	match is_bin rlt op env sigma with

@@ -34,6 +34,7 @@ val find_global : string -> lazy_ref
 
 (** {2 General purpose functions} *)
 
+val check: Environ.env -> Evd.evar_map -> EConstr.constr -> EConstr.constr -> unit
 val resolve_one_typeclass: Environ.env -> Evd.evar_map -> EConstr.constr -> Evd.evar_map * EConstr.constr
 val evar_binary: Environ.env -> Evd.evar_map -> EConstr.constr -> Evd.evar_map * EConstr.constr
 val evar_relation: Environ.env -> Evd.evar_map -> EConstr.constr -> Evd.evar_map * EConstr.constr
