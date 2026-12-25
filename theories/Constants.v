@@ -29,6 +29,7 @@ Register BinNums.xH as aac_tactics.pos.xH.
 
 From Stdlib Require Classes.Morphisms.
 Register Morphisms.Proper as aac_tactics.rocq.classes.morphisms.Proper.
+Register Morphisms.respectful as aac_tactics.rocq.classes.morphisms.respectful.
 
 From Stdlib Require Classes.RelationClasses.
 Register RelationClasses.Equivalence as aac_tactics.rocq.RelationClasses.Equivalence.

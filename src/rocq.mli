@@ -34,7 +34,7 @@ val find_global : string -> lazy_ref
 
 (** {2 General purpose functions} *)
 
-val cps_resolve_one_typeclass: ?error:Pp.t -> EConstr.types -> (EConstr.constr  -> tactic) -> tactic
+val resolve_one_typeclass: Environ.env -> Evd.evar_map -> EConstr.constr -> Evd.evar_map * EConstr.constr
 val evar_binary: Environ.env -> Evd.evar_map -> EConstr.constr -> Evd.evar_map * EConstr.constr
 val evar_relation: Environ.env -> Evd.evar_map -> EConstr.constr -> Evd.evar_map * EConstr.constr
 
@@ -89,6 +89,7 @@ end
 (** Rocq typeclasses *)
 module Classes:
 sig
+  val mk_respectful: EConstr.constr -> EConstr.constr -> EConstr.constr -> EConstr.constr -> EConstr.constr
   val mk_morphism: EConstr.constr -> EConstr.constr -> EConstr.constr -> EConstr.constr
   val mk_equivalence: EConstr.constr ->  EConstr.constr -> EConstr.constr
   val mk_reflexive: EConstr.constr ->  EConstr.constr -> EConstr.constr

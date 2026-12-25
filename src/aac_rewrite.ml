@@ -70,7 +70,7 @@ let infer_lifting env sigma (rlt: Rocq.Relation.t) : Evd.evar_map * aac_lift  =
   let r = rlt.Rocq.Relation.r in
   let (sigma, e) = Rocq.evar_relation env sigma x in
   let lift_ty = mkApp (Rocq.get_efresh Theory.Stubs.lift,[|x;r;e|]) in
-  let sigma, lift = try Class_tactics.resolve_one_typeclass env sigma lift_ty
+  let sigma, lift = try Rocq.resolve_one_typeclass env sigma lift_ty
                     with Not_found -> CErrors.user_err (Pp.strbrk "Cannot infer a lifting")
   in
   let eq = (Evarutil.nf_evar sigma e) in
@@ -198,7 +198,7 @@ open Tacexpr
 
 let aac_normalise =
   let mp = MPfile (DirPath.make (List.map Id.of_string ["AAC"; "AAC_tactics"])) in
-  let norm_tac = KerName.make mp (Label.make "internal_normalize") in
+  let norm_tac = KerName.make mp (Id.of_string "internal_normalize") in
   let norm_tac = Locus.ArgArg (None, norm_tac) in
   let open Proofview in
   Proofview.Goal.enter (fun goal -> 
@@ -225,7 +225,7 @@ let aac_reflexivity : unit Proofview.tactic =
       let sigma,zero,lift,ir,t,t' = aac_conclude env sigma concl in
       let x,r = Rocq.Relation.split (lift.r) in
       let r_reflexive = (Rocq.Classes.mk_reflexive x r) in
-      let sigma,reflexive = try Class_tactics.resolve_one_typeclass env sigma r_reflexive
+      let sigma,reflexive = try Rocq.resolve_one_typeclass env sigma r_reflexive
                             with | Not_found -> Rocq.user_error @@ Pp.strbrk "The goal's relation is not reflexive"
       in
       let lift_reflexivity =
@@ -336,7 +336,7 @@ let aac_rewrite_wrap  ?abort ?(l2r=true) ?(show = false) ?(in_left=true) ?strict
         | Some (left, right, rlt) -> left,right,rlt
       in
       let check_type x =
-        Tacmach.pf_conv_x goal x rlt.Rocq.Relation.carrier
+        Reductionops.is_conv env sigma x rlt.Rocq.Relation.carrier
       in
       let hypinfo = Rocq.Rewrite.get_hypinfo env sigma ?check_type:(Some check_type) rew ~l2r in
       let sigma,rewinfo = dispatch env sigma in_left concl hypinfo in

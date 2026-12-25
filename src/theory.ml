@@ -78,7 +78,7 @@ module Classes = struct
 			     |] )
     let infer env sigma rlt value =
       let ty = ty rlt value in
-      Class_tactics.resolve_one_typeclass env sigma ty
+      Rocq.resolve_one_typeclass env sigma ty
   end
 
   module Commutative = struct
@@ -102,22 +102,19 @@ module Classes = struct
   end
 
   module Proper = struct
-    let typeof =  Rocq.find_global "internal.sym.type_of"
-    let relof = Rocq.find_global "internal.sym.rel_of"
-    let mk_typeof :  Rocq.Relation.t -> int -> constr = fun rlt n ->
-      let x = rlt.Rocq.Relation.carrier in
-	mkApp (Rocq.get_efresh typeof, [| x ; of_constr (Rocq.Nat.of_int n) |])
-    let mk_relof :  Rocq.Relation.t -> int -> constr = fun rlt n ->
-      let (x,r) = Rocq.Relation.split rlt in
-      mkApp (Rocq.get_efresh relof, [| x;r ; of_constr (Rocq.Nat.of_int n) |])
+    let rec mk_tyrelof (rlt:  Rocq.Relation.t) = function
+      | 0 -> rlt.Rocq.Relation.carrier, rlt.Rocq.Relation.r
+      | n -> let ty,rel = mk_tyrelof rlt (n-1) in
+             mkArrowR rlt.Rocq.Relation.carrier ty,
+             Rocq.Classes.mk_respectful rlt.Rocq.Relation.carrier ty rlt.Rocq.Relation.r rel
 
     let ty rlt op ar  =
-      let typeof = mk_typeof rlt ar in
-      let relof = mk_relof rlt ar in
-	Rocq.Classes.mk_morphism  typeof relof op
+      let ty,rel = mk_tyrelof rlt ar in
+      Rocq.Classes.mk_morphism ty rel op
+    
     let infer env sigma rlt op ar =
       let ty = ty rlt op ar in
-	Class_tactics.resolve_one_typeclass env sigma ty
+	Rocq.resolve_one_typeclass env sigma ty
   end
 
   module Unit = struct
@@ -467,7 +464,7 @@ module Trans = struct
 	let ty =Classes.Unit.ty rlt  op  unit in
 	let result =
 	  try
-	    let sigma,t = Class_tactics.resolve_one_typeclass env sigma ty in
+	    let sigma,t = Rocq.resolve_one_typeclass env sigma ty in
 	    Some (sigma,t,unit)
 	  with Not_found -> None
 	in
@@ -487,18 +484,18 @@ module Trans = struct
 	let idem_ty = Classes.Idempotent.ty rlt op in
 	let proper_ty  = Classes.Proper.ty rlt op 2 in
 	try
-	  let sigma, proper = Class_tactics.resolve_one_typeclass env sigma proper_ty in
-	  let sigma, assoc = Class_tactics.resolve_one_typeclass env sigma assoc_ty in
+	  let sigma, proper = Rocq.resolve_one_typeclass env sigma proper_ty in
+	  let sigma, assoc = Rocq.resolve_one_typeclass env sigma assoc_ty in
 	  let sigma, comm  =
 	    try
-	      let sigma,comm = Class_tactics.resolve_one_typeclass env sigma comm_ty in
+	      let sigma,comm = Rocq.resolve_one_typeclass env sigma comm_ty in
 	      sigma, Some comm
 	    with Not_found ->
 	      sigma, None
 	  in
 	  let sigma, idem  =
 	    try
-	      let sigma,idem = Class_tactics.resolve_one_typeclass env sigma idem_ty in
+	      let sigma,idem = Rocq.resolve_one_typeclass env sigma idem_ty in
 	      sigma, Some idem
 	    with Not_found ->
 	      sigma, None
@@ -534,19 +531,15 @@ module Trans = struct
 
     (** {is_morphism} try to infer the kind of operator we are
 	dealing with *)
-      let is_morphism env sigma (rlt : Rocq.Relation.t) (papp : constr) (ar : int) : (Evd.evar_map * pack ) option      =
-      let typeof = Classes.Proper.mk_typeof rlt ar in
-      let relof = Classes.Proper.mk_relof rlt ar in
-      let m = Rocq.Classes.mk_morphism  typeof relof  papp in
-	try
-	  let sigma,m= Class_tactics.resolve_one_typeclass env sigma m in
+      let is_morphism env sigma (rlt : Rocq.Relation.t) (papp : constr) (ar : int) : (Evd.evar_map * pack ) option =
+        try
+          let sigma,m = Classes.Proper.infer env sigma rlt papp ar in
 	  let pack = {Sym.ar = Rocq.Nat.of_int ar;
                       Sym.value= EConstr.to_constr sigma papp;
                       Sym.morph= EConstr.to_constr sigma m} in
 	    Some (sigma, Sym pack)
 	with
 	  | Not_found -> None
-
 
     (* [crop_app f [| a_0 ; ... ; a_n |]]
        returns Some (f a_0 ... a_(n-2), [|a_(n-1); a_n |] )
@@ -630,17 +623,13 @@ module Trans = struct
 	  that a constant is a morphism. But not an eva. *)
 
       let is_morphism env sigma (rlt : Rocq.Relation.t) (papp : constr) (ar : int) : (Evd.evar_map * pack ) option      =
-	let typeof = Classes.Proper.mk_typeof rlt ar in
-	let relof = Classes.Proper.mk_relof rlt ar in
-	let m = Rocq.Classes.mk_morphism  typeof relof  papp in
-	try
-	  let sigma,m = Class_tactics.resolve_one_typeclass env sigma m in
+        try
+          let sigma,m = Classes.Proper.infer env sigma rlt papp ar in
 	  let pack = {Sym.ar = Rocq.Nat.of_int ar;
                       Sym.value= EConstr.to_constr ~abort_on_undefined_evars:(false) sigma papp;
                       Sym.morph= EConstr.to_constr ~abort_on_undefined_evars:(false) sigma m} in
 	  Some (sigma, Sym pack)
-	with
-	  | e ->  None
+	with _ ->  None
 
       exception NotReflexive
       let discriminate env sigma envs (rlt : Rocq.Relation.t) t ca : Evd.evar_map * pack * constr * constr array =
@@ -984,7 +973,7 @@ module Trans = struct
         let sigma, evar_op = Rocq.evar_binary env sigma carrier in
 	let sigma,evar_unit = Evarutil.new_evar ~typeclass_candidate:true env sigma carrier in
 	let query = Classes.Unit.ty rlt evar_op evar_unit in
-	let sigma, _ = Class_tactics.resolve_one_typeclass env sigma query in
+	let sigma, _ = Rocq.resolve_one_typeclass env sigma query in
 	sigma,Evarutil.nf_evar sigma evar_unit
       with _ -> sigma,zero in
     let sym_null = Sym.null rlt in

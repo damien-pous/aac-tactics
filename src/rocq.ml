@@ -93,24 +93,9 @@ let mk_letin (name:string) (c: constr) : constr Proofview.tactic =
     )
 (** {1 General functions}  *)
 
-let resolve_one_typeclass env sigma ty : constr * Evd.evar_map =
-  let sigma, c = Class_tactics.resolve_one_typeclass env sigma ty in
-  c, sigma
-
-let cps_resolve_one_typeclass ?error : types -> (constr -> tactic) -> tactic = fun t k ->
-  Proofview.Goal.enter begin fun gl ->
-  let env = Proofview.Goal.env gl in
-  let em = Proofview.Goal.sigma gl in
-  let em, c =
-  try Class_tactics.resolve_one_typeclass env em t
-  with Not_found ->
-    begin match error with
-      | None -> CErrors.anomaly (Pp.str "Cannot resolve a typeclass : please report")
-      | Some x -> CErrors.user_err x
-    end
-  in
-  Tacticals.tclTHENLIST [Proofview.Unsafe.tclEVARS em; k c]
-  end
+let resolve_one_typeclass env sigma ty =
+  Feedback.msg_notice Pp.(str "calling TC resolution on:" ++ Printer.pr_econstr_env env sigma ty);
+  Class_tactics.resolve_one_typeclass env sigma ty
 
   (* TODO: refactor following similar functions*)
  
@@ -209,6 +194,7 @@ end
 module Classes =
 struct
   let morphism = find_global "rocq.classes.morphisms.Proper"
+  let respectful = find_global "rocq.classes.morphisms.respectful"
   let equivalence = find_global "rocq.RelationClasses.Equivalence"
   let reflexive = find_global "rocq.RelationClasses.Reflexive"
   let transitive = find_global "rocq.RelationClasses.Transitive"
@@ -217,10 +203,13 @@ struct
   let mk_equivalence ty rel =
     mkApp (get_efresh equivalence, [| ty; rel|])
 
-
   (** build the type [Reflexive ty rel]  *)
   let mk_reflexive ty rel =
     mkApp (get_efresh reflexive, [| ty; rel|])
+
+  (** build the type [respectful r s] *)
+  let mk_respectful tr ts r s =
+    mkApp (get_efresh respectful, [| tr; ts; r; s|])
 
   (** build the type [Proper rel t] *)
   let mk_morphism ty rel t =
@@ -252,7 +241,7 @@ module Equivalence = struct
   let make ty eq equivalence = {carrier = ty; eq = eq; equivalence = equivalence}
   let infer env sigma ty eq  =
     let ask = Classes.mk_equivalence ty eq in
-    let equivalence, sigma = resolve_one_typeclass env sigma ask in
+    let sigma, equivalence = resolve_one_typeclass env sigma ask in
       make ty eq equivalence, sigma
   let from_relation env sigma rlt =
     infer env sigma (rlt.Relation.carrier) (rlt.Relation.r)

@@ -164,9 +164,6 @@ Module Sym.
       | S n => respectful R (rel_of n)
       end.
 
-    Register type_of as aac_tactics.internal.sym.type_of.
-    Register rel_of as aac_tactics.internal.sym.rel_of.
-
   (** A symbol package contains:
     - an arity,
     - a value of the corresponding type, and
