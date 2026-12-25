@@ -22,8 +22,7 @@ let time_tac msg tac =
   if Control.time then  Proofview.tclTIME (Some msg) tac else tac
 
 let reduce = Tactics.reduce
-  (Genredexpr.Lazy
-     (Redops.make_red_flag [FBeta; FMatch; FFix; FCofix; FZeta]))
+  (Genredexpr.Lazy (Redops.make_red_flag [FBeta; FMatch; FFix; FZeta]))
   Locusops.onConcl
 
 let tclTac_or_exn (tac : 'a Proofview.tactic) exn msg : 'a Proofview.tactic =
